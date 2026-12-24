@@ -46,10 +46,10 @@ const maxToolRounds = 5
 
 // ChatCallbacks groups the callback functions used during a tool-aware chat turn.
 type ChatCallbacks struct {
-	OnTextDelta  func(string) error        // streaming text to TUI/CLI
-	OnToolStart  func(toolName string)     // tool execution started
-	OnToolDone   func(toolName string)     // tool execution finished
-	OnRoundStart func(round int)           // new tool round started
+	OnTextDelta  func(string) error    // streaming text to TUI/CLI
+	OnToolStart  func(toolName string) // tool execution started
+	OnToolDone   func(toolName string) // tool execution finished
+	OnRoundStart func(round int)       // new tool round started
 }
 
 // Engine manages a workspace chat session.

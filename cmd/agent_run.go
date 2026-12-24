@@ -28,10 +28,10 @@ goes to ~/.arc/agent/runs.jsonl and the arc log.`,
 }
 
 var (
-	agentDryRun   bool
-	agentFocus    string
-	agentJSON     bool
-	agentVerbose  bool
+	agentDryRun    bool
+	agentFocus     string
+	agentJSON      bool
+	agentVerbose   bool
 	agentDecisions string
 )
 
@@ -229,7 +229,6 @@ func printAgentRunVerbose(rec agentpkg.RunRecord) {
 	}
 	fmt.Println()
 }
-
 
 func printAgentRunSummary(rec agentpkg.RunRecord) {
 	duration := rec.FinishedAt.Sub(rec.StartedAt).Round(1e9)

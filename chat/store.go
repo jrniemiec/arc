@@ -35,8 +35,8 @@ func NewChatStore(dataRoot, workspaceName string) *ChatStore {
 // The chatDir is set directly to <articlesRoot>/<slug>/chat/.
 func NewArticleChatStore(articlesRoot, slug string) *ChatStore {
 	return &ChatStore{
-		dataRoot:      articlesRoot, // not used when chatDirOverride is set
-		workspaceName: slug,         // not used when chatDirOverride is set
+		dataRoot:        articlesRoot, // not used when chatDirOverride is set
+		workspaceName:   slug,         // not used when chatDirOverride is set
 		chatDirOverride: filepath.Join(articlesRoot, slug, "chat"),
 	}
 }

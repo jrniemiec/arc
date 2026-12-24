@@ -14,13 +14,13 @@ import (
 type Terminal int
 
 const (
-	TermUnknown Terminal = iota
-	TermITerm2           // iTerm2 on macOS
-	TermApple            // macOS Terminal.app
-	TermKitty            // Kitty terminal
-	TermVSCode           // VS Code integrated terminal
-	TermAlacritty        // Alacritty
-	TermWezTerm          // WezTerm
+	TermUnknown   Terminal = iota
+	TermITerm2             // iTerm2 on macOS
+	TermApple              // macOS Terminal.app
+	TermKitty              // Kitty terminal
+	TermVSCode             // VS Code integrated terminal
+	TermAlacritty          // Alacritty
+	TermWezTerm            // WezTerm
 )
 
 // ActiveTerminal is detected once at startup by DetectTerminal.
@@ -142,69 +142,69 @@ func AdjustThemeForTerminal() {
 		// Replace all theme colors with ANSI 256-color palette indices.
 		switch ActiveTheme.TopBarText {
 		case Light.TopBarText:
-			ActiveTheme.TopBarText         = lipgloss.Color("55")  // dark purple
-			ActiveTheme.TabActive          = lipgloss.Color("55")
-			ActiveTheme.TabInactive        = lipgloss.Color("245")
-			ActiveTheme.NavText            = lipgloss.Color("235") // near-black
-			ActiveTheme.NavGroup           = lipgloss.Color("24")  // dark blue
-			ActiveTheme.NavDimmed          = lipgloss.Color("245")
-			ActiveTheme.NavMark            = lipgloss.Color("28")  // dark green
-			ActiveTheme.ContentTitle       = lipgloss.Color("55")
-			ActiveTheme.ContentText        = lipgloss.Color("235")
-			ActiveTheme.ContentDimmed      = lipgloss.Color("245")
-			ActiveTheme.ContentTabActive   = lipgloss.Color("235")
+			ActiveTheme.TopBarText = lipgloss.Color("55") // dark purple
+			ActiveTheme.TabActive = lipgloss.Color("55")
+			ActiveTheme.TabInactive = lipgloss.Color("245")
+			ActiveTheme.NavText = lipgloss.Color("235") // near-black
+			ActiveTheme.NavGroup = lipgloss.Color("24") // dark blue
+			ActiveTheme.NavDimmed = lipgloss.Color("245")
+			ActiveTheme.NavMark = lipgloss.Color("28") // dark green
+			ActiveTheme.ContentTitle = lipgloss.Color("55")
+			ActiveTheme.ContentText = lipgloss.Color("235")
+			ActiveTheme.ContentDimmed = lipgloss.Color("245")
+			ActiveTheme.ContentTabActive = lipgloss.Color("235")
 			ActiveTheme.ContentTabInactive = lipgloss.Color("245")
-			ActiveTheme.InputPrompt        = lipgloss.Color("24")
-			ActiveTheme.InputText          = lipgloss.Color("235")
-			ActiveTheme.StatusText         = lipgloss.Color("245")
-			ActiveTheme.Spinner            = lipgloss.Color("31")  // dark cyan
-			ActiveTheme.Accent             = lipgloss.Color("31")
-			ActiveTheme.BoxBorder          = lipgloss.Color("31")
-			ActiveTheme.Dimmed             = lipgloss.Color("245")
-			ActiveTheme.FocusMark          = lipgloss.Color("55")  // dark purple
-			ActiveTheme.CursorBg           = lipgloss.Color("55")
-			ActiveTheme.CursorFg           = lipgloss.Color("255") // white
-			ActiveTheme.StatusError        = lipgloss.Color("160") // red
-			ActiveTheme.Favorite           = lipgloss.Color("136") // dark goldenrod
-			ActiveTheme.Pinned             = lipgloss.Color("55")  // dark purple
-			ActiveTheme.StreamingText      = lipgloss.Color("31")  // dark cyan
-			ActiveTheme.ChatUser           = lipgloss.Color("28")  // dark green
-			ActiveTheme.ChatAssistant      = lipgloss.Color("235") // near-black
-			ActiveTheme.ChatHeader         = lipgloss.Color("24")  // dark blue
-			ActiveTheme.ChatQuote          = lipgloss.Color("245") // gray
-			ActiveTheme.ChatCode           = lipgloss.Color("94")  // dark amber
+			ActiveTheme.InputPrompt = lipgloss.Color("24")
+			ActiveTheme.InputText = lipgloss.Color("235")
+			ActiveTheme.StatusText = lipgloss.Color("245")
+			ActiveTheme.Spinner = lipgloss.Color("31") // dark cyan
+			ActiveTheme.Accent = lipgloss.Color("31")
+			ActiveTheme.BoxBorder = lipgloss.Color("31")
+			ActiveTheme.Dimmed = lipgloss.Color("245")
+			ActiveTheme.FocusMark = lipgloss.Color("55") // dark purple
+			ActiveTheme.CursorBg = lipgloss.Color("55")
+			ActiveTheme.CursorFg = lipgloss.Color("255")      // white
+			ActiveTheme.StatusError = lipgloss.Color("160")   // red
+			ActiveTheme.Favorite = lipgloss.Color("136")      // dark goldenrod
+			ActiveTheme.Pinned = lipgloss.Color("55")         // dark purple
+			ActiveTheme.StreamingText = lipgloss.Color("31")  // dark cyan
+			ActiveTheme.ChatUser = lipgloss.Color("28")       // dark green
+			ActiveTheme.ChatAssistant = lipgloss.Color("235") // near-black
+			ActiveTheme.ChatHeader = lipgloss.Color("24")     // dark blue
+			ActiveTheme.ChatQuote = lipgloss.Color("245")     // gray
+			ActiveTheme.ChatCode = lipgloss.Color("94")       // dark amber
 		default: // Nord
-			ActiveTheme.TopBarText         = lipgloss.Color("183") // light purple
-			ActiveTheme.TabActive          = lipgloss.Color("183")
-			ActiveTheme.TabInactive        = lipgloss.Color("241")
-			ActiveTheme.NavText            = lipgloss.Color("253") // soft white
-			ActiveTheme.NavGroup           = lipgloss.Color("110") // steel blue
-			ActiveTheme.NavDimmed          = lipgloss.Color("241")
-			ActiveTheme.NavMark            = lipgloss.Color("114") // green
-			ActiveTheme.ContentTitle       = lipgloss.Color("183")
-			ActiveTheme.ContentText        = lipgloss.Color("253")
-			ActiveTheme.ContentDimmed      = lipgloss.Color("241")
-			ActiveTheme.ContentTabActive   = lipgloss.Color("253")
+			ActiveTheme.TopBarText = lipgloss.Color("183") // light purple
+			ActiveTheme.TabActive = lipgloss.Color("183")
+			ActiveTheme.TabInactive = lipgloss.Color("241")
+			ActiveTheme.NavText = lipgloss.Color("253")  // soft white
+			ActiveTheme.NavGroup = lipgloss.Color("110") // steel blue
+			ActiveTheme.NavDimmed = lipgloss.Color("241")
+			ActiveTheme.NavMark = lipgloss.Color("114") // green
+			ActiveTheme.ContentTitle = lipgloss.Color("183")
+			ActiveTheme.ContentText = lipgloss.Color("253")
+			ActiveTheme.ContentDimmed = lipgloss.Color("241")
+			ActiveTheme.ContentTabActive = lipgloss.Color("253")
 			ActiveTheme.ContentTabInactive = lipgloss.Color("241")
-			ActiveTheme.InputPrompt        = lipgloss.Color("110")
-			ActiveTheme.InputText          = lipgloss.Color("253")
-			ActiveTheme.StatusText         = lipgloss.Color("241")
-			ActiveTheme.Spinner            = lipgloss.Color("116") // light cyan
-			ActiveTheme.Accent             = lipgloss.Color("116")
-			ActiveTheme.BoxBorder          = lipgloss.Color("116")
-			ActiveTheme.Dimmed             = lipgloss.Color("241")
-			ActiveTheme.FocusMark          = lipgloss.Color("220") // gold
-			ActiveTheme.CursorBg           = lipgloss.Color("220")
-			ActiveTheme.CursorFg           = lipgloss.Color("16")  // black
-			ActiveTheme.StatusError        = lipgloss.Color("167") // red
-			ActiveTheme.Favorite           = lipgloss.Color("214") // amber
-			ActiveTheme.Pinned             = lipgloss.Color("183") // light purple
-			ActiveTheme.StreamingText      = lipgloss.Color("116") // light cyan
-			ActiveTheme.ChatUser           = lipgloss.Color("108") // green
-			ActiveTheme.ChatAssistant      = lipgloss.Color("253") // soft white
-			ActiveTheme.ChatHeader         = lipgloss.Color("116") // light cyan
-			ActiveTheme.ChatQuote          = lipgloss.Color("241") // mid-gray
-			ActiveTheme.ChatCode           = lipgloss.Color("222") // yellow
+			ActiveTheme.InputPrompt = lipgloss.Color("110")
+			ActiveTheme.InputText = lipgloss.Color("253")
+			ActiveTheme.StatusText = lipgloss.Color("241")
+			ActiveTheme.Spinner = lipgloss.Color("116") // light cyan
+			ActiveTheme.Accent = lipgloss.Color("116")
+			ActiveTheme.BoxBorder = lipgloss.Color("116")
+			ActiveTheme.Dimmed = lipgloss.Color("241")
+			ActiveTheme.FocusMark = lipgloss.Color("220") // gold
+			ActiveTheme.CursorBg = lipgloss.Color("220")
+			ActiveTheme.CursorFg = lipgloss.Color("16")       // black
+			ActiveTheme.StatusError = lipgloss.Color("167")   // red
+			ActiveTheme.Favorite = lipgloss.Color("214")      // amber
+			ActiveTheme.Pinned = lipgloss.Color("183")        // light purple
+			ActiveTheme.StreamingText = lipgloss.Color("116") // light cyan
+			ActiveTheme.ChatUser = lipgloss.Color("108")      // green
+			ActiveTheme.ChatAssistant = lipgloss.Color("253") // soft white
+			ActiveTheme.ChatHeader = lipgloss.Color("116")    // light cyan
+			ActiveTheme.ChatQuote = lipgloss.Color("241")     // mid-gray
+			ActiveTheme.ChatCode = lipgloss.Color("222")      // yellow
 		}
 	}
 }

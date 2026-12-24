@@ -10,14 +10,14 @@ func TestCardCountForWordsDefaults(t *testing.T) {
 		want  int
 	}{
 		{0, 5},
-		{107, 5},    // shortest article in the corpus
+		{107, 5}, // shortest article in the corpus
 		{499, 5},
-		{500, 8},    // bucket boundary is exclusive on the lower rule
+		{500, 8}, // bucket boundary is exclusive on the lower rule
 		{1500, 12},
-		{1600, 12},  // median article
+		{1600, 12}, // median article
 		{2999, 12},
 		{3000, 15},
-		{5320, 15},  // longest article in the corpus
+		{5320, 15}, // longest article in the corpus
 	}
 	for _, tt := range tests {
 		if got := c.CardCountForWords(tt.words); got != tt.want {

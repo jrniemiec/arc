@@ -184,7 +184,7 @@ func ClearScratch(dataRoot, workspace string) error {
 
 // AskXMessage is one turn in an askX conversation (user or assistant).
 type AskXMessage struct {
-	Role      string    `json:"role"`                // "user" or "assistant"
+	Role      string    `json:"role"` // "user" or "assistant"
 	Content   string    `json:"content"`
 	Time      time.Time `json:"time,omitempty"`
 	Profile   string    `json:"profile,omitempty"`   // profile that produced this message (assistant only)
@@ -195,7 +195,6 @@ type AskXMessage struct {
 type AskXHistory struct {
 	Messages []AskXMessage `json:"messages"`
 }
-
 
 // AskXName returns the askx filename for a workspace.
 // Per-workspace: "askx-<workspace>.json"; global: "askx.json".

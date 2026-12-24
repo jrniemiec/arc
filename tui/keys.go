@@ -6,25 +6,25 @@ type keyMap struct {
 	PaneNext key.Binding // Tab — cycle focus forward
 	PanePrev key.Binding // Shift+Tab — cycle focus backward
 
-	NavUp   key.Binding // j / ↑
-	NavDown key.Binding // k / ↓
+	NavUp    key.Binding // j / ↑
+	NavDown  key.Binding // k / ↓
 	PageUp   key.Binding // PgUp / Ctrl+U
 	PageDown key.Binding // PgDn / Ctrl+D
 	Home     key.Binding // Home / g
 	End      key.Binding // End / G
 
-	Select  key.Binding // Enter
-	Back    key.Binding // Esc
-	Expand  key.Binding // Space — expand/collapse group
+	Select key.Binding // Enter
+	Back   key.Binding // Esc
+	Expand key.Binding // Space — expand/collapse group
 
 	ContentTabNext key.Binding // l / → — next content sub-tab
 	ContentTabPrev key.Binding // h / ← — prev content sub-tab
 
-	Command    key.Binding // / — activate command input
-	Help       key.Binding // ? — help overlay
-	Open       key.Binding // o — open source URL in browser
-	View       key.Binding // v — view article in external terminal
-	Reveal     key.Binding // F — reveal selected item in Finder
+	Command      key.Binding // / — activate command input
+	Help         key.Binding // ? — help overlay
+	Open         key.Binding // o — open source URL in browser
+	View         key.Binding // v — view article in external terminal
+	Reveal       key.Binding // F — reveal selected item in Finder
 	MarkRead     key.Binding // r — mark article as read
 	MarkUnread   key.Binding // u — mark article as unread
 	ToggleFav    key.Binding // f — toggle favorite

@@ -73,3 +73,53 @@ func TestValidateNumIDCounterPassesWhenUnique(t *testing.T) {
 		t.Errorf("unique IDs should pass, got %v", err)
 	}
 }
+
+func writeArticleAt(t *testing.T, root, slug string, numID int, ingestedAt string) {
+	t.Helper()
+	dir := filepath.Join(root, slug)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"id":"` + slug + `","num_id":` + itoa(numID) + `,"title":"t","ingested_at":"` + ingestedAt + `"}`
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenumberDuplicateNumIDs(t *testing.T) {
+	root := t.TempDir()
+	articles := filepath.Join(root, "articles")
+
+	writeArticleAt(t, articles, "a-one", 1, "2026-08-10T00:00:00Z")
+	writeArticleAt(t, articles, "b-late", 2, "2026-08-12T00:00:00Z")
+	writeArticleAt(t, articles, "c-early", 2, "2026-08-11T00:00:00Z") // older: keeps 2
+	writeArticleAt(t, articles, "d-tie", 3, "2026-08-13T00:00:00Z")   // tie: slug order keeps 3
+	writeArticleAt(t, articles, "e-tie", 3, "2026-08-13T00:00:00Z")
+	if err := os.WriteFile(filepath.Join(root, "next_id"), []byte("4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := RenumberDuplicateNumIDs(root, articles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]int{"b-late": {2, 4}, "e-tie": {3, 5}}
+	if len(changes) != len(want) {
+		t.Fatalf("got %d changes, want %d: %+v", len(changes), len(want), changes)
+	}
+	for _, c := range changes {
+		w, ok := want[c.Slug]
+		if !ok || c.OldID != w[0] || c.NewID != w[1] {
+			t.Errorf("unexpected change %+v", c)
+		}
+	}
+	if err := ValidateNumIDCounter(root, articles); err != nil {
+		t.Errorf("still invalid after renumber: %v", err)
+	}
+
+	// Idempotent: nothing left to do.
+	again, err := RenumberDuplicateNumIDs(root, articles)
+	if err != nil || len(again) != 0 {
+		t.Errorf("second run: %v, %+v", err, again)
+	}
+}

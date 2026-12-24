@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/imroc/req/v3"
 	readability "codeberg.org/readeck/go-readability/v2"
+	"github.com/imroc/req/v3"
 )
 
 // Result holds the extracted content and any metadata gleaned during extraction.
@@ -120,7 +120,7 @@ func extractCanonicalURL(body []byte) string {
 	// <link rel="canonical" href="...">
 	if i := strings.Index(s, `rel="canonical"`); i != -1 {
 		// Search forward within the same tag (up to 200 chars after rel=)
-		chunk := s[i : min(len(s), i+200)]
+		chunk := s[i:min(len(s), i+200)]
 		if j := strings.Index(chunk, `href="`); j != -1 {
 			rest := chunk[j+6:]
 			if k := strings.Index(rest, `"`); k != -1 {
@@ -147,7 +147,7 @@ func extractCanonicalURL(body []byte) string {
 	}
 	// <meta property="og:url" content="...">
 	if i := strings.Index(s, `og:url`); i != -1 {
-		chunk := s[i : min(len(s), i+200)]
+		chunk := s[i:min(len(s), i+200)]
 		if j := strings.Index(chunk, `content="`); j != -1 {
 			rest := chunk[j+9:]
 			if k := strings.Index(rest, `"`); k != -1 {
@@ -217,7 +217,7 @@ func extractBodyJina(body []byte) Result {
 func extractBodyPDF(ctx context.Context, rawURL string, body []byte) (Result, error) {
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		return Result{}, fmt.Errorf(
-			"pdftotext not found — install with: brew install poppler\n" +
+			"pdftotext not found — install with: brew install poppler\n"+
 				"(source: %s)", rawURL)
 	}
 	tmp, err := os.CreateTemp("", "arc-pdf-*.pdf")

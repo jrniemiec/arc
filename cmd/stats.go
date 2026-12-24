@@ -182,7 +182,7 @@ Examples:
 			if len(stats.TokensByModel) > 0 {
 				fmt.Fprintf(w, "Tokens by model:\n")
 				type kv struct {
-					model  string
+					model   string
 					in, out int
 				}
 				var pairs []kv

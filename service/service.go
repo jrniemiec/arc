@@ -143,6 +143,22 @@ func (s *Service) Reindex(ctx context.Context, progress func(indexed, total int)
 	return ReindexResult{Articles: r.Articles, Collections: r.Collections}, nil
 }
 
+// RenumberDuplicateNumIDs moves every item off a numeric ID it shares with
+// another, keeping the oldest holder on it. See fs.RenumberDuplicateNumIDs.
+func (s *Service) RenumberDuplicateNumIDs() ([]fs.Renumbered, error) {
+	slog.Info("renumber duplicate num_ids start", "data_root", s.cfg.DataRoot)
+	changes, err := fs.RenumberDuplicateNumIDs(s.cfg.DataRoot, s.cfg.ArticlesRoot)
+	for _, c := range changes {
+		slog.Info("renumbered", "slug", c.Slug, "old_id", c.OldID, "new_id", c.NewID, "kept_by", c.KeptBy)
+	}
+	if err != nil {
+		slog.Error("renumber duplicate num_ids failed", "renumbered", len(changes), "err", err)
+		return changes, err
+	}
+	slog.Info("renumber duplicate num_ids done", "renumbered", len(changes))
+	return changes, nil
+}
+
 // EmbedOptions controls which articles Embed processes.
 type EmbedOptions struct {
 	All    bool // re-embed every eligible article, ignoring existing vectors

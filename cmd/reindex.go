@@ -6,11 +6,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var reindexNoEmbed bool
+var (
+	reindexNoEmbed            bool
+	reindexRenumberDuplicates bool
+)
 
 func init() {
 	reindexCmd.Flags().BoolVar(&reindexNoEmbed, "no-embed", false, "deprecated: no-op, reindex no longer embeds")
 	_ = reindexCmd.Flags().MarkHidden("no-embed")
+	reindexCmd.Flags().BoolVar(&reindexRenumberDuplicates, "renumber-duplicates", false,
+		"give a fresh numeric ID to items that share one (oldest keeps it), then reindex")
 	rootCmd.AddCommand(reindexCmd)
 }
 
@@ -37,10 +42,16 @@ When to run arc reindex:
     (to re-select which variant is indexed)
   - After arc reprocess (called automatically at end of reprocess)
   - To repair a corrupted or out-of-date database
+  - With --renumber-duplicates, when reindex aborts on duplicate numeric IDs
+
+--renumber-duplicates keeps the oldest holder of each duplicated ID and gives
+the others fresh IDs, printing old -> new. @<id> references to a renumbered
+item will now point at the item that kept the ID; fix those by hand.
 
 Examples:
   arc reindex
-  arc reindex && arc embed      # rebuild both indexes`,
+  arc reindex && arc embed      # rebuild both indexes
+  arc reindex --renumber-duplicates`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if reindexNoEmbed {
 			fmt.Fprintln(cmd.ErrOrStderr(),
@@ -48,6 +59,17 @@ Examples:
 		}
 
 		svc := svcFrom(cmd)
+
+		if reindexRenumberDuplicates {
+			changes, err := svc.RenumberDuplicateNumIDs()
+			for _, c := range changes {
+				fmt.Fprintf(cmd.OutOrStdout(), "  @%d -> @%d  %s  (kept by %s)\n", c.OldID, c.NewID, c.Slug, c.KeptBy)
+			}
+			if err != nil {
+				return fmt.Errorf("renumber duplicates: %w", err)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "renumbered %d item(s)\n", len(changes))
+		}
 
 		var last int
 		result, err := svc.Reindex(cmd.Context(), func(indexed, total int) {

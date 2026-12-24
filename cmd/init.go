@@ -131,11 +131,11 @@ func (w *wizard) run() error {
 	// documents arc's capabilities to the user.
 	dirs := []string{
 		w.dataRoot,
-		cfg.ArticlesRoot,                          // ~/.arc/articles/
-		filepath.Join(w.dataRoot, "collections"),   // ~/.arc/collections/
-		filepath.Join(w.dataRoot, "workspaces"),    // ~/.arc/workspaces/
-		cfg.AgentPath,                              // ~/.arc/agent/
-		filepath.Join(w.dataRoot, "cookies"),        // ~/.arc/cookies/
+		cfg.ArticlesRoot,                         // ~/.arc/articles/
+		filepath.Join(w.dataRoot, "collections"), // ~/.arc/collections/
+		filepath.Join(w.dataRoot, "workspaces"),  // ~/.arc/workspaces/
+		cfg.AgentPath,                            // ~/.arc/agent/
+		filepath.Join(w.dataRoot, "cookies"),     // ~/.arc/cookies/
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0755); err != nil {

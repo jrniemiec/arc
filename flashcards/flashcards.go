@@ -17,10 +17,10 @@ import (
 
 // Card is one flashcard, normalized across the on-disk shapes.
 type Card struct {
-	ID    string   // derived, not stored on disk — see CardID
-	Type  string   // concept | fact | insight
-	Front string   // the question
-	Back  string   // the answer
+	ID    string // derived, not stored on disk — see CardID
+	Type  string // concept | fact | insight
+	Front string // the question
+	Back  string // the answer
 	Tags  []string
 }
 

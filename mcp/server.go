@@ -16,7 +16,6 @@ import (
 	"github.com/jrniemiec/arc/store"
 )
 
-
 // New creates a configured MCPServer with all arc tools registered.
 func New(svc *service.Service) *server.MCPServer {
 	s := server.NewMCPServer(

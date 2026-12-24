@@ -54,8 +54,8 @@ func TestParseRejectsNonDecks(t *testing.T) {
 		`"just a string"`,
 		`{}`,
 		`[]`,
-		`[{"type":"concept"}]`,             // no front, no back
-		`[{"front":"Q only"}]`,             // no back
+		`[{"type":"concept"}]`,              // no front, no back
+		`[{"front":"Q only"}]`,              // no back
 		`{"cards":[{"q":"","a":"orphan"}]}`, // empty front
 	} {
 		if _, err := Parse("slug", []byte(in)); err == nil {

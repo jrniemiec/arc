@@ -790,6 +790,113 @@ func validateNumIDsUnique(dataRoot, articlesRoot string) error {
 	return errors.New(b.String())
 }
 
+// Renumbered records one item moved off a duplicated numeric ID.
+type Renumbered struct {
+	Slug   string // article slug, or "collection <slug>"
+	OldID  int
+	NewID  int
+	KeptBy string // the item that kept OldID
+}
+
+// RenumberDuplicateNumIDs gives a fresh ID to every item that shares its
+// numeric ID with another. Within each duplicated ID the oldest item
+// (ingested_at for articles, created_at for collections; slug breaks ties)
+// keeps it; the rest are renumbered from the counter in that same order.
+//
+// The returned mapping matters: @<id> references to a renumbered item now
+// resolve to the item that kept the ID.
+func RenumberDuplicateNumIDs(dataRoot, articlesRoot string) ([]Renumbered, error) {
+	type holder struct {
+		name string
+		date time.Time
+		dir  string          // article dir, empty for a collection
+		meta *Meta           // article meta
+		col  *CollectionMeta // collection meta
+	}
+	byID := map[int][]holder{}
+
+	entries, err := os.ReadDir(articlesRoot)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("read articles dir: %w", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		dir := filepath.Join(articlesRoot, e.Name())
+		m, err := ReadMeta(filepath.Join(dir, "meta.json"))
+		if err != nil || m.NumID == 0 {
+			continue
+		}
+		t, _ := time.Parse(time.RFC3339, m.IngestedAt)
+		mCopy := m
+		byID[m.NumID] = append(byID[m.NumID], holder{name: e.Name(), date: t, dir: dir, meta: &mCopy})
+	}
+	colMetas, _ := ListCollections(dataRoot)
+	for i := range colMetas {
+		if colMetas[i].NumID == 0 {
+			continue
+		}
+		c := &colMetas[i]
+		byID[c.NumID] = append(byID[c.NumID], holder{name: "collection " + c.Slug, date: c.CreatedAt, col: c})
+	}
+
+	var dupIDs []int
+	maxID := 0
+	for id, hs := range byID {
+		if id > maxID {
+			maxID = id
+		}
+		if len(hs) > 1 {
+			dupIDs = append(dupIDs, id)
+		}
+	}
+	if len(dupIDs) == 0 {
+		return nil, nil
+	}
+	sort.Ints(dupIDs)
+
+	// Never hand out an ID already on disk, even if the counter has fallen behind.
+	next, err := ReadNextID(dataRoot)
+	if err != nil {
+		return nil, err
+	}
+	if next <= maxID {
+		if err := WriteNextID(dataRoot, maxID+1); err != nil {
+			return nil, fmt.Errorf("advance next_id: %w", err)
+		}
+	}
+
+	var out []Renumbered
+	for _, id := range dupIDs {
+		hs := byID[id]
+		sort.SliceStable(hs, func(i, j int) bool {
+			if !hs[i].date.Equal(hs[j].date) {
+				return hs[i].date.Before(hs[j].date)
+			}
+			return hs[i].name < hs[j].name
+		})
+		for _, h := range hs[1:] {
+			newID, err := AllocNumID(dataRoot)
+			if err != nil {
+				return out, fmt.Errorf("alloc num_id: %w", err)
+			}
+			if h.col != nil {
+				h.col.NumID = newID
+				err = WriteCollectionMeta(dataRoot, *h.col)
+			} else {
+				h.meta.NumID = newID
+				err = WriteMeta(h.dir, *h.meta)
+			}
+			if err != nil {
+				return out, fmt.Errorf("write meta for %s: %w", h.name, err)
+			}
+			out = append(out, Renumbered{Slug: h.name, OldID: id, NewID: newID, KeptBy: hs[0].name})
+		}
+	}
+	return out, nil
+}
+
 // backfillItem is used to sort unassigned articles/collections by date for ID assignment.
 type backfillItem struct {
 	kind string // "article" or "collection"

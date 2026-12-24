@@ -221,7 +221,7 @@ func TestSummarize_TimestampSurvivesCrossSession(t *testing.T) {
 func TestSummarize_OldIntBasedSummaryResets(t *testing.T) {
 	// Store returns zero time (mimicking what happens after old-format reset).
 	store := &mockStore{
-		text:          "",      // reset to empty by old-format detection
+		text:          "",          // reset to empty by old-format detection
 		coversThrough: time.Time{}, // zero = no summary
 	}
 	provider := &mockProvider{response: "fresh summary"}

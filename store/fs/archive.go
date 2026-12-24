@@ -13,16 +13,16 @@ import (
 
 // ArchiveMessage is one message in an archived chat session.
 type ArchiveMessage struct {
-	Role    string    `json:"role"`    // "user", "assistant", or "note"
+	Role    string    `json:"role"` // "user", "assistant", or "note"
 	Content string    `json:"content"`
 	Time    time.Time `json:"time,omitempty"`
 }
 
 // ArchiveEntry is one archived chat session block (AskX or article chat).
 type ArchiveEntry struct {
-	Type       string           `json:"type"`                  // "askx" or "article"
-	Slug       string           `json:"slug,omitempty"`        // article slug (article type only)
-	Title      string           `json:"title,omitempty"`       // article title (article type only)
+	Type       string           `json:"type"`            // "askx" or "article"
+	Slug       string           `json:"slug,omitempty"`  // article slug (article type only)
+	Title      string           `json:"title,omitempty"` // article title (article type only)
 	DateFrom   time.Time        `json:"date_from"`
 	DateTo     time.Time        `json:"date_to"`
 	ArchivedAt time.Time        `json:"archived_at"`

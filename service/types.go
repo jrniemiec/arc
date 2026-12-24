@@ -85,12 +85,12 @@ type BatchIngestRequest struct {
 
 // BatchIngestResult summarizes a batch ingest run.
 type BatchIngestResult struct {
-	Ingested   int
-	Teasers    int      // articles tagged as teaser (subset of Ingested)
-	Skipped    int      // duplicates
-	Errors     int
-	Slugs      []string // successfully ingested slugs
-	CostUSD    float64
+	Ingested int
+	Teasers  int // articles tagged as teaser (subset of Ingested)
+	Skipped  int // duplicates
+	Errors   int
+	Slugs    []string // successfully ingested slugs
+	CostUSD  float64
 }
 
 // IngestRequest describes an article to ingest.
@@ -240,19 +240,19 @@ type CollectionMatch struct {
 
 // WorkspaceInfo describes a workspace with counts.
 type WorkspaceInfo struct {
-	Name            string
-	Description     string
-	Status          string
-	CreatedAt       time.Time
-	ArticleCount    int
-	CollectionCount int
-	ResourceCount   int
-	OutcomeCount    int
-	HasSystem       bool
-	HasHistory      bool
-	ChatConfig      config.ChatConfig
-	Articles        []string // article slugs
-	CollectionSlugs []string // collection slugs
+	Name                 string
+	Description          string
+	Status               string
+	CreatedAt            time.Time
+	ArticleCount         int
+	CollectionCount      int
+	ResourceCount        int
+	OutcomeCount         int
+	HasSystem            bool
+	HasHistory           bool
+	ChatConfig           config.ChatConfig
+	Articles             []string // article slugs
+	CollectionSlugs      []string // collection slugs
 	ResourceNames        []string // resource file basenames
 	ResourceDirs         []string // resource directory names
 	OutcomeNames         []string // outcome file basenames

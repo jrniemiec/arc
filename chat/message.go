@@ -101,4 +101,3 @@ func (h *History) CollapseForContext() []Message {
 	}
 	return out
 }
-
