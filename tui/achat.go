@@ -712,7 +712,7 @@ func (m *Model) cmdArticleChatTTS() tea.Cmd {
 	text := strings.Join(parts, "\n")
 	stripped := tts.Strip(text)
 	m.contentTTSText = text
-	playFn := m.ttsPlayer.Play(stripped)
+	playFn := m.ttsPlayer.Play(text)
 	m.ttsGen = m.ttsPlayer.Gen()
 	m.ttsCurrentText = stripped
 

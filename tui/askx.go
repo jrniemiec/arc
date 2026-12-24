@@ -1169,7 +1169,7 @@ func (m *Model) cmdAskXTTS() tea.Cmd {
 	text := strings.Join(parts, "\n")
 	stripped := tts.Strip(text)
 	m.contentTTSText = text
-	playFn := m.ttsPlayer.Play(stripped)
+	playFn := m.ttsPlayer.Play(text)
 	m.ttsGen = m.ttsPlayer.Gen()
 	m.ttsCurrentText = stripped
 
@@ -1201,7 +1201,7 @@ func (m *Model) cmdAskXTTSAdjustRate(delta int) tea.Cmd {
 	m.ttsPlayer.Stop()
 	stripped := tts.Strip(text)
 	m.ttsCurrentText = stripped
-	playFn := m.ttsPlayer.Play(stripped)
+	playFn := m.ttsPlayer.Play(text)
 	m.ttsGen = m.ttsPlayer.Gen()
 	return func() tea.Msg {
 		done := playFn()

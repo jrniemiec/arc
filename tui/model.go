@@ -730,6 +730,10 @@ type Model struct {
 	ttsPlayer         *tts.Player
 	ttsGen            int                // tracks Player.Gen() to discard stale DoneMsgs
 	ttsCurrentText    string             // text being spoken (for restart on rate change)
+	ttsStream         bool               // the passage is one lector stream; the queue only moves the cursor
+	ttsStreamView     ttsView            // the view whose queue a stream moves
+	ttsOffsets        []time.Duration    // estimated start of each queued block, from the first sound
+	ttsAudioStart     time.Time          // when the stream made its first sound
 	resourceTTSText   string             // text of the resource block currently playing (for speed-change restart)
 	resourceTTSQueue  []resourceTTSBlock // paragraph blocks still to be spoken
 	contentTTSText    string             // text of the content block currently playing
@@ -1913,6 +1917,8 @@ func (m *Model) syncInputHeight() {
 // stopTTS kills any in-flight say(1) process and clears all TTS queues.
 func (m *Model) stopTTS() {
 	m.ttsPlayer.Stop()
+	m.ttsStream = false
+	m.ttsOffsets = nil
 	m.ttsCurrentText = ""
 	m.resourceTTSText = ""
 	m.resourceTTSQueue = nil
@@ -2144,9 +2150,39 @@ func New(svc *service.Service, cfg config.Config, cfgPath, themeMode string) Mod
 		chatAutoScroll:      true,
 		programSend:         &sendFn,
 		askxSaver:           &askxSaver{},
-		ttsPlayer:           tts.NewPlayer(cfg.TTSVoice, cfg.TTSRate),
+		ttsPlayer:           newTTSPlayer(cfg),
 	}
 	return m
+}
+
+// newTTSPlayer builds the speech player for the configured backend. A lector
+// backend with no URL or token falls back to say(1), with a warning.
+func newTTSPlayer(cfg config.Config) *tts.Player {
+	p := tts.NewPlayer(cfg.TTSVoice, cfg.TTSRate)
+	switch cfg.TTSBackend {
+	case "", "say":
+	case "lector":
+		l := cfg.TTSLector
+		if l.URL == "" || l.Token == "" {
+			slog.Warn("tts: tts_backend is lector but tts_lector.url or token is missing; using say",
+				"url_set", l.URL != "", "token_set", l.Token != "")
+			return p
+		}
+		p.UseLector(tts.LectorOptions{
+			URL:            l.URL,
+			Token:          l.Token,
+			ConnectTimeout: l.ConnectTimeout.D(),
+			ColdStart:      l.ColdStart.D(),
+			RetryAfter:     l.RetryAfter.D(),
+			NaturalWPM:     l.NaturalWPM,
+			MaxSpeed:       l.MaxSpeed,
+			ParagraphPause: l.ParagraphPause.D(),
+		})
+		slog.Info("tts: using lector", "url", l.URL, "natural_wpm", l.NaturalWPM, "max_speed", l.MaxSpeed)
+	default:
+		slog.Warn("tts: unknown tts_backend; using say", "tts_backend", cfg.TTSBackend)
+	}
+	return p
 }
 
 // SetProgramSend stores a closure that sends messages into the tea.Program.

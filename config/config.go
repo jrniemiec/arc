@@ -59,9 +59,11 @@ type Config struct {
 	// Leave empty to use the default.
 	CorrectionPrompt string `json:"correction_prompt,omitempty"`
 
-	// TTS (macOS say(1))
-	TTSVoice string `json:"tts_voice,omitempty"` // say(1) voice name; empty = system default
-	TTSRate  int    `json:"tts_rate,omitempty"`  // words per minute; 0 = 200
+	// TTS
+	TTSVoice   string          `json:"tts_voice,omitempty"`   // say(1) voice name; empty = system default
+	TTSRate    int             `json:"tts_rate,omitempty"`    // words per minute; 0 = 200
+	TTSBackend string          `json:"tts_backend,omitempty"` // "say" (default) or "lector"
+	TTSLector  TTSLectorConfig `json:"tts_lector"`
 
 	// AskX (single-shot LLM query pane in TUI)
 	AskX AskXConfig `json:"askx"`
@@ -96,6 +98,33 @@ type Config struct {
 // Duration is a time.Duration that marshals to and from a Go duration string
 // ("15m", "2m", "60s") so config.jsonc stays readable. A bare number is
 // accepted and read as seconds.
+// TTSLectorConfig configures the lector speech service (POST <url>/api/tts),
+// used when tts_backend is "lector". say(1) is the fallback whenever lector
+// cannot be reached.
+type TTSLectorConfig struct {
+	// URL is the service base, e.g. http://mini.tail3c7815.ts.net:8086.
+	URL string `json:"url"`
+	// Token is the bearer token. It is a password: keep it in
+	// config.local.jsonc, which is not synced.
+	Token string `json:"token,omitempty"`
+	// ConnectTimeout bounds the connection attempt, so an unreachable
+	// service falls back to say quickly.
+	ConnectTimeout Duration `json:"connect_timeout"`
+	// ColdStart is how long the first request may wait for the voice to load.
+	ColdStart Duration `json:"cold_start"`
+	// RetryAfter is how long to skip lector after it was unreachable.
+	RetryAfter Duration `json:"retry_after"`
+	// NaturalWPM is lector's speaking rate at 1x; tts_rate / NaturalWPM is
+	// the playback speed.
+	NaturalWPM int `json:"natural_wpm"`
+	// MaxSpeed caps playback speed. Lector generates at about 1.2x real
+	// time, so faster playback stalls.
+	MaxSpeed float64 `json:"max_speed"`
+	// ParagraphPause is the estimated pause lector leaves between blocks.
+	// Only used to time the TUI cursor while a passage streams.
+	ParagraphPause Duration `json:"paragraph_pause"`
+}
+
 type Duration time.Duration
 
 // D returns the value as a time.Duration.
@@ -1079,9 +1108,18 @@ func Default() Config {
 			Pass2Prompt:                DefaultPopulatePass2Prompt,
 			CostNote:                   DefaultWorkspacePopulateCostNote,
 		},
-		AgentPath: filepath.Join(dataRoot, "agent"),
-		LogPath:   filepath.Join(dataRoot, "arc.log"),
-		LogLevel:  "info",
+		AgentPath:  filepath.Join(dataRoot, "agent"),
+		LogPath:    filepath.Join(dataRoot, "arc.log"),
+		LogLevel:   "info",
+		TTSBackend: "say",
+		TTSLector: TTSLectorConfig{
+			ConnectTimeout: Duration(1500 * time.Millisecond),
+			ColdStart:      Duration(8 * time.Second),
+			RetryAfter:     Duration(60 * time.Second),
+			NaturalWPM:     145,
+			MaxSpeed:       1.2,
+			ParagraphPause: Duration(300 * time.Millisecond),
+		},
 		Sync: SyncConfig{
 			Mode:           SyncModeStandalone,
 			Branch:         "main",
@@ -1228,6 +1266,10 @@ func applyOverlay(cfg *Config, data []byte, seen *pathKeys) error {
 		CorrectionPrompt  string                  `json:"correction_prompt"`
 		Theme             string                  `json:"theme"`
 		Sync              *SyncConfig             `json:"sync"`
+		TTSVoice          string                  `json:"tts_voice"`
+		TTSRate           int                     `json:"tts_rate"`
+		TTSBackend        string                  `json:"tts_backend"`
+		TTSLector         *TTSLectorConfig        `json:"tts_lector"`
 	}
 	if err := jsonc.Unmarshal(data, &overlay); err != nil {
 		return fmt.Errorf("decode config: %w", err)
@@ -1429,6 +1471,44 @@ func applyOverlay(cfg *Config, data []byte, seen *pathKeys) error {
 	}
 	if overlay.Theme != "" {
 		cfg.Theme = overlay.Theme
+	}
+
+	if overlay.TTSVoice != "" {
+		cfg.TTSVoice = overlay.TTSVoice
+	}
+	if overlay.TTSRate != 0 {
+		cfg.TTSRate = overlay.TTSRate
+	}
+	if overlay.TTSBackend != "" {
+		cfg.TTSBackend = overlay.TTSBackend
+	}
+	// Field by field, so the token can come from config.local.jsonc while the
+	// rest stays in the shared config.jsonc.
+	if o := overlay.TTSLector; o != nil {
+		if o.URL != "" {
+			cfg.TTSLector.URL = o.URL
+		}
+		if o.Token != "" {
+			cfg.TTSLector.Token = o.Token
+		}
+		if o.ConnectTimeout != 0 {
+			cfg.TTSLector.ConnectTimeout = o.ConnectTimeout
+		}
+		if o.ColdStart != 0 {
+			cfg.TTSLector.ColdStart = o.ColdStart
+		}
+		if o.RetryAfter != 0 {
+			cfg.TTSLector.RetryAfter = o.RetryAfter
+		}
+		if o.NaturalWPM != 0 {
+			cfg.TTSLector.NaturalWPM = o.NaturalWPM
+		}
+		if o.MaxSpeed != 0 {
+			cfg.TTSLector.MaxSpeed = o.MaxSpeed
+		}
+		if o.ParagraphPause != 0 {
+			cfg.TTSLector.ParagraphPause = o.ParagraphPause
+		}
 	}
 
 	// Sync is merged field by field so an omitted key keeps its default rather

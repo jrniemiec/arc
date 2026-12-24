@@ -1009,11 +1009,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.statusErr = false
 		}
 
+	case ttsStartedMsg:
+		cmds = append(cmds, m.handleTTSStarted(msg))
+
+	case ttsCursorMsg:
+		cmds = append(cmds, m.handleTTSCursor(msg))
+
 	case ttsDoneMsg:
 		if msg.gen != m.ttsGen {
 			break // stale — a new Play or Stop has superseded this one
 		}
 		m.ttsCurrentText = ""
+		if m.ttsStream {
+			// The whole passage was one stream: nothing left to play, the
+			// queue only drove the cursor.
+			m.stopTTS()
+			m.statusMsg = ""
+			break
+		}
 		// Drain resource paragraph-block queue.
 		if len(m.resourceTTSQueue) > 0 && m.focus == paneResource {
 			next := m.resourceTTSQueue[0]
@@ -1026,7 +1039,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.scrollResourceToCursor(viewH)
 			text := tts.Strip(m.resourceTTSText)
-			playFn := m.ttsPlayer.Play(text)
+			playFn := m.ttsPlayer.Play(m.resourceTTSText)
 			m.ttsGen = m.ttsPlayer.Gen()
 			m.ttsCurrentText = text
 			cmds = append(cmds, func() tea.Msg {
@@ -1045,7 +1058,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollContentToCursor(viewH)
 			m.contentTTSText = next.text
 			text := tts.Strip(m.contentTTSText)
-			playFn := m.ttsPlayer.Play(text)
+			playFn := m.ttsPlayer.Play(m.contentTTSText)
 			m.ttsGen = m.ttsPlayer.Gen()
 			m.ttsCurrentText = text
 			cmds = append(cmds, func() tea.Msg {
@@ -1063,7 +1076,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollHelpToCursor(m.helpViewHeight())
 			m.helpTTSText = next.text
 			text := tts.Strip(m.helpTTSText)
-			playFn := m.ttsPlayer.Play(text)
+			playFn := m.ttsPlayer.Play(m.helpTTSText)
 			m.ttsGen = m.ttsPlayer.Gen()
 			m.ttsCurrentText = text
 			cmds = append(cmds, func() tea.Msg {
@@ -1085,7 +1098,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.scrollToChatTTSLine(viewH)
 			text := tts.Strip(m.chatTTSText)
-			playFn := m.ttsPlayer.Play(text)
+			playFn := m.ttsPlayer.Play(m.chatTTSText)
 			m.ttsGen = m.ttsPlayer.Gen()
 			m.ttsCurrentText = text
 			cmds = append(cmds, func() tea.Msg {
@@ -1104,7 +1117,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			viewH := m.previewViewH()
 			m.scrollPreviewToCursor(viewH)
 			text := tts.Strip(m.previewTTSText)
-			playFn := m.ttsPlayer.Play(text)
+			playFn := m.ttsPlayer.Play(m.previewTTSText)
 			m.ttsGen = m.ttsPlayer.Gen()
 			m.ttsCurrentText = text
 			cmds = append(cmds, func() tea.Msg {
@@ -1426,6 +1439,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case msg.String() == "ctrl+c" && m.focus == paneCommand && m.input.Value() != "":
 		m.copyToClipboard(m.input.Value())
 		return nil
+	// While typing, Ctrl+A stays the input's line start.
+	case key.Matches(msg, keys.CopyPane) && m.focus != paneCommand:
+		return m.cmdCopyPane()
 	// The command pane still has to swallow the letter — typing a capital Q into
 	// a query must not quit. /exit is the way out from there, which is also the
 	// one that matches how every other action is invoked.
@@ -7253,11 +7269,22 @@ func (m *Model) cmdConfigLines() []string {
 		ttsRate = 200
 	}
 
+	ttsBackend := "say"
+	if m.cfg.TTSBackend == "lector" {
+		switch {
+		case m.cfg.TTSLector.URL == "" || m.cfg.TTSLector.Token == "":
+			ttsBackend = "say (lector url or token missing)"
+		default:
+			ttsBackend = "lector, " + m.cfg.TTSLector.URL + " (say when unreachable)"
+		}
+	}
+
 	lines := []string{
 		row("config file", cfgPath),
 		row("data root", m.cfg.DataRoot),
 		row("articles root", m.cfg.ArticlesRoot),
 		row("db path", m.cfg.DBPath),
+		row("tts backend", ttsBackend),
 		row("tts voice", orNone(m.cfg.TTSVoice)),
 		row("tts rate", fmt.Sprintf("%d wpm", ttsRate)),
 		row("correction", orNone(m.cfg.CorrectionProfile)),
@@ -9463,6 +9490,7 @@ func (m *Model) contextKeys(all bool) []string {
 		{"alt+1/2/3", "", "jump to nav / content / tab bar"},
 		{"l / →", "", "next content tab (Body/Summary/Flash/Cards)"},
 		{"h / ←", "", "previous content tab"},
+		{"ctrl+a", "", "copy the whole pane to the clipboard (in the input: line start)"},
 		{"ctrl+l", "", "scratch mode (workspace-aware, or global outside a workspace)"},
 		{"ctrl+x", "", "toggle global askX pane"},
 		{"ctrl+r", "", "refresh current view"},
@@ -9963,10 +9991,7 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 				if m.contentScroll < 0 {
 					m.contentScroll = 0
 				}
-				maxScroll := len(m.contentLines) - m.contentViewHeight()
-				if maxScroll < 0 {
-					maxScroll = 0
-				}
+				maxScroll := maxScrollWrapped(m.contentLines, m.contentViewHeight(), m.contentRenderWidth())
 				if m.contentScroll > maxScroll {
 					m.contentScroll = maxScroll
 				}
@@ -11082,7 +11107,7 @@ func (m *Model) cmdScratchTTS() tea.Cmd {
 
 	text := tts.Strip(blk.text)
 	m.contentTTSText = blk.text
-	playFn := m.ttsPlayer.Play(text)
+	playFn := m.ttsPlayer.Play(blk.text)
 	m.ttsGen = m.ttsPlayer.Gen()
 	m.ttsCurrentText = text
 
@@ -11112,7 +11137,7 @@ func (m *Model) cmdScratchTTSAdjustRate(delta int) tea.Cmd {
 
 	text := tts.Strip(m.contentTTSText)
 	m.ttsPlayer.Stop()
-	playFn := m.ttsPlayer.Play(text)
+	playFn := m.ttsPlayer.Play(m.contentTTSText)
 	m.ttsGen = m.ttsPlayer.Gen()
 	m.ttsCurrentText = text
 
@@ -11309,16 +11334,8 @@ func (m *Model) cmdChatTTS() tea.Cmd {
 	}
 	m.scrollToChatTTSLine(viewH)
 
-	text := tts.Strip(m.chatTTSText)
-	m.ttsCurrentText = text
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
 	m.statusMsg = ""
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewChat)
 }
 
 // scrollToChatTTSLine adjusts m.chatScroll so that the current TTS cursor line
@@ -11369,15 +11386,7 @@ func (m *Model) cmdChatTTSAdjustRate(delta int) tea.Cmd {
 	m.ttsPlayer.SetRate(newRate)
 	m.ttsPlayer.Stop()
 
-	text := tts.Strip(m.chatTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewChat)
 }
 
 // ── Preview TTS ─────────────────────────────────────────────────────────────
@@ -11404,16 +11413,8 @@ func (m *Model) cmdPreviewTTS() tea.Cmd {
 	viewH := m.previewViewH()
 	m.scrollPreviewToCursor(viewH)
 
-	text := tts.Strip(m.previewTTSText)
-	m.ttsCurrentText = text
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
 	m.statusMsg = ""
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewPreview)
 }
 
 // scrollPreviewToCursor adjusts m.previewScroll so that m.previewLineCursor is visible.
@@ -11446,15 +11447,7 @@ func (m *Model) cmdPreviewTTSAdjustRate(delta int) tea.Cmd {
 	m.ttsPlayer.SetRate(newRate)
 	m.ttsPlayer.Stop()
 
-	text := tts.Strip(m.previewTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewPreview)
 }
 
 // ── Resource TTS ────────────────────────────────────────────────────────────
@@ -11526,15 +11519,7 @@ func (m *Model) cmdResourceTTS(viewH int) tea.Cmd {
 	m.resourceTTSText = blocks[0].text
 	m.scrollResourceToCursor(viewH)
 
-	text := tts.Strip(m.resourceTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewResource)
 }
 
 // cmdResourceTTSAdjustRate changes the TTS rate and restarts playback of the
@@ -11559,15 +11544,7 @@ func (m *Model) cmdResourceTTSAdjustRate(delta, viewH int) tea.Cmd {
 
 	m.ttsPlayer.Stop()
 
-	text := tts.Strip(m.resourceTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewResource)
 }
 
 // ── Content pane TTS ────────────────────────────────────────────────────────
@@ -11597,15 +11574,7 @@ func (m *Model) cmdContentTTS() tea.Cmd {
 	m.scrollContentToCursor(viewH)
 	m.contentTTSText = blocks[0].text
 
-	text := tts.Strip(m.contentTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewContent)
 }
 
 // scrollContentToCursor adjusts m.contentScroll so that m.contentLineCursor is visible.
@@ -11667,11 +11636,7 @@ func (m *Model) clampContentScroll() {
 }
 
 func (m *Model) scrollContentToCursor(viewH int) {
-	if m.contentLineCursor < m.contentScroll {
-		m.contentScroll = m.contentLineCursor
-	} else if m.contentLineCursor >= m.contentScroll+viewH {
-		m.contentScroll = m.contentLineCursor - viewH + 1
-	}
+	m.contentScroll = scrollToShowWrapped(m.contentLines, m.contentScroll, m.contentLineCursor, viewH, m.contentRenderWidth())
 }
 
 // cmdContentTTSAdjustRate changes the TTS rate and restarts playback of the
@@ -11696,15 +11661,7 @@ func (m *Model) cmdContentTTSAdjustRate(delta int) tea.Cmd {
 
 	m.ttsPlayer.Stop()
 
-	text := tts.Strip(m.contentTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewContent)
 }
 
 // ── Help tab ─────────────────────────────────────────────────────────────────
@@ -11827,11 +11784,7 @@ func (m *Model) helpViewHeight() int {
 
 // scrollHelpToCursor adjusts helpDocScroll so that helpDocCursor is visible.
 func (m *Model) scrollHelpToCursor(viewH int) {
-	if m.helpDocCursor < m.helpDocScroll {
-		m.helpDocScroll = m.helpDocCursor
-	} else if m.helpDocCursor >= m.helpDocScroll+viewH {
-		m.helpDocScroll = m.helpDocCursor - viewH + 1
-	}
+	m.helpDocScroll = scrollToShowWrapped(m.helpDocLines, m.helpDocScroll, m.helpDocCursor, viewH, m.contentRenderWidth())
 }
 
 // cmdHelpTTS speaks help content from the cursor position.
@@ -11857,15 +11810,7 @@ func (m *Model) cmdHelpTTS() tea.Cmd {
 	m.scrollHelpToCursor(m.helpViewHeight())
 	m.helpTTSText = blocks[0].text
 
-	text := tts.Strip(m.helpTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewHelp)
 }
 
 // cmdHelpTTSAdjustRate changes the TTS rate and restarts help playback.
@@ -11884,13 +11829,5 @@ func (m *Model) cmdHelpTTSAdjustRate(delta int) tea.Cmd {
 	m.ttsPlayer.SetRate(newRate)
 	m.ttsPlayer.Stop()
 
-	text := tts.Strip(m.helpTTSText)
-	playFn := m.ttsPlayer.Play(text)
-	m.ttsGen = m.ttsPlayer.Gen()
-	m.ttsCurrentText = text
-
-	return func() tea.Msg {
-		done := playFn()
-		return ttsDoneMsg{err: done.Err, gen: done.Gen}
-	}
+	return m.startTTSPlayback(ttsViewHelp)
 }

@@ -9,6 +9,8 @@
   Alt+3          focus tab bar
   Esc            focus command input; press again with input empty to focus nav
   Ctrl+S         toggle selection mode (freeze screen for native text copy)
+  Ctrl+A         copy the focused pane's whole text to the clipboard, including
+                 what is scrolled out of view (in the command input: line start)
   Ctrl+L         scratch mode: opens workspace scratch (or global outside a
                  workspace), input pane switches to note entry
   Ctrl+X         toggle askX pane

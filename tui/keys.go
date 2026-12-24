@@ -32,6 +32,7 @@ type keyMap struct {
 	CorrectInput key.Binding // Ctrl+G — correct spelling/grammar
 	Refresh      key.Binding // Ctrl+R — refresh current view
 	Scratch      key.Binding // Ctrl+L — scratch mode (workspace-aware)
+	CopyPane     key.Binding // Ctrl+A — copy the focused pane's whole text (not while typing)
 	AskX         key.Binding // Ctrl+X — toggle askX pane
 	Preview      key.Binding // Ctrl+O — toggle preview pane
 	Attic        key.Binding // a — move to attic
@@ -138,6 +139,10 @@ var keys = keyMap{
 	Refresh: key.NewBinding(
 		key.WithKeys("ctrl+r"),
 		key.WithHelp("ctrl+r", "refresh"),
+	),
+	CopyPane: key.NewBinding(
+		key.WithKeys("ctrl+a"),
+		key.WithHelp("ctrl+a", "copy pane to clipboard"),
 	),
 	Scratch: key.NewBinding(
 		key.WithKeys("ctrl+l"),

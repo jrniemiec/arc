@@ -115,7 +115,7 @@ func TestRestoreContentPositionKeepsViewStationary(t *testing.T) {
 	lead := []string{"── Flash ──", "", "some flash text", "", "── Cards ──  2 · [space] reveal", ""}
 	leadIDs := make([]string, len(lead))
 
-	m := &Model{height: 20} // a 5-line viewport, shorter than the document
+	m := &Model{height: 20, width: 120} // a 5-line viewport, shorter than the document; 89 columns wide
 	m.contentLines = append(append([]string{}, lead...), before...)
 	m.contentCardIDs = append(append([]string{}, leadIDs...), beforeIDs...)
 
