@@ -20,7 +20,7 @@ TAGS ?=
 TAGFLAGS := $(if $(TAGS),-tags $(TAGS),)
 LDFLAGS  ?= -X main.version=$(VERSION)$(if $(TAGS),+$(TAGS),)
 
-.PHONY: build build-sessions install install-sessions install-scripts run test test-sessions fmt vet clean feedprobe dist release
+.PHONY: build build-sessions build-v2 install install-sessions install-v2 install-scripts run test test-sessions fmt vet clean feedprobe dist release
 
 build:
 	@mkdir -p bin
@@ -29,6 +29,19 @@ build:
 # Explicit personal build, for when TAGS is not set locally.
 build-sessions:
 	@$(MAKE) build TAGS=arcsessions
+
+# bubbletea v2 TUI (package tui2), built as a separate binary so a broken
+# migration never touches the shipping arc. Adds tuiv2 to whatever TAGS is set.
+comma := ,
+V2TAGS := $(if $(TAGS),$(TAGS)$(comma)tuiv2,tuiv2)
+
+build-v2:
+	@mkdir -p bin
+	$(GO) build -tags $(V2TAGS) -ldflags '-X main.version=$(VERSION)+$(V2TAGS)' -o bin/$(BINARY)2 .
+
+install-v2: build-v2
+	ln -sf $(CURDIR)/bin/$(BINARY)2 $(BINDIR)/$(BINARY)2
+	@echo "Installed: $(BINDIR)/$(BINARY)2 ($(V2TAGS))"
 
 install: build install-scripts
 	ln -sf $(CURDIR)/bin/$(BINARY) $(INSTALL)

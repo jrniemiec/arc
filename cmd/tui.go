@@ -8,11 +8,9 @@ import (
 	"path/filepath"
 	"syscall"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 
 	"github.com/jrniemiec/arc/service"
-	arctui "github.com/jrniemiec/arc/tui"
 )
 
 func init() {
@@ -85,23 +83,7 @@ func runTUI(cmd *cobra.Command) error {
 		return reportDiverged(cmd, svc)
 	}
 
-	m := arctui.New(svc, cfg, cfgPath, themeMode)
-	cleanup := arctui.SetupTerminal()
-	defer cleanup()
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	m.SetProgramSend(p.Send)
-
-	final, err := p.Run()
-	if fm, ok := final.(arctui.Model); ok {
-		fm.Cleanup()
-		arctui.CloseChromeWindows(fm.ChromeWindowIDs())
-		fm.SaveHistory()
-		fm.SaveState()
-	}
-	if err != nil && !errors.Is(err, tea.ErrInterrupted) {
-		return fmt.Errorf("tui: %w", err)
-	}
-	return nil
+	return launchTUI(svc, cfg, cfgPath, themeMode)
 }
 
 // reportDiverged prints the repair screen for a forked clone.
