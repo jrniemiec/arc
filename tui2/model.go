@@ -401,6 +401,9 @@ type Model struct {
 	focus focusPane
 
 	// Theme
+	// sel is the in-app mouse text selection (selection.go).
+	sel textSelection
+
 	// rec is set only on renderFrameRec's own copy of the model, so renderers
 	// can record where they draw (layout.go). Always nil on the live model.
 	rec *layoutRec

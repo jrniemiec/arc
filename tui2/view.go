@@ -297,6 +297,7 @@ func (m Model) dividerCol() int {
 // The cursor is the terminal's own, placed on the focused input (renderFrameRec).
 func (m Model) View() tea.View {
 	content, cur := m.renderFrame()
+	content = highlightSelection(content, m.width, m.height, m.sel)
 	v := tea.NewView(content)
 	v.AltScreen = true
 	if !m.selectionMode {

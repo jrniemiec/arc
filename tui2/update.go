@@ -61,6 +61,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 
 	case tea.WindowSizeMsg:
+		m.clearSelection()
 		m.width = msg.Width
 		m.height = msg.Height
 		m.syncInputPrompt()
@@ -1389,12 +1390,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.PasteMsg:
+		m.clearSelection()
 		// v2 delivers bracketed paste as its own message; v1 flagged a KeyMsg.
 		// Same route as before: straight to the command input, no global keys.
 		m.svcTouch()
 		m.pasteContent(msg.Content)
 
 	case tea.KeyPressMsg:
+		m.clearSelection() // any key dismisses the highlight; the copy stays
 		// Any keypress counts as activity, not only mutations: a long read
 		// session must not drop the xlock mid-work. Local only — it reaches
 		// other machines when a push carries it. No-op in standalone.
@@ -4450,9 +4453,7 @@ func (m *Model) pasteFromClipboard() {
 
 // copyToClipboard writes text to the system clipboard via pbcopy.
 func (m *Model) copyToClipboard(text string) {
-	cmd := exec.Command("pbcopy")
-	cmd.Stdin = strings.NewReader(text)
-	if err := cmd.Run(); err != nil {
+	if err := clipboardWrite(text); err != nil {
 		m.statusMsg = "copy failed: " + err.Error()
 		m.statusErr = true
 		return
@@ -9816,8 +9817,9 @@ func (m *Model) handleMouse(msg mouseEvent) tea.Cmd {
 		return nil
 	}
 
-	// Mouse wheel scrolling.
+	// Mouse wheel scrolling. The text moves under a selection, so drop it.
 	if msg.Button == tea.MouseWheelUp || msg.Button == tea.MouseWheelDown {
+		m.clearSelection()
 		delta := 1
 		if msg.Button == tea.MouseWheelUp {
 			delta = -1
@@ -10004,6 +10006,9 @@ func (m *Model) handleMouse(msg mouseEvent) tea.Cmd {
 	switch msg.Action {
 	case mousePress:
 		if msg.Button == tea.MouseLeft {
+			// A new press replaces any selection; selPress below starts the
+			// next one when the press lands in a pane.
+			m.clearSelection()
 			// Click on tab bar (row 0).
 			if msg.Y == 0 {
 				if t := tabBarHitTest(msg.X); t >= 0 {
@@ -10066,6 +10071,15 @@ func (m *Model) handleMouse(msg mouseEvent) tea.Cmd {
 				m.dragCol = msg.X
 				return nil
 			}
+			// Text selection: a drag from here selects within this pane. Double
+			// and triple clicks (content and split panes; a nav click keeps
+			// selecting the item) select a word or line instead of acting.
+			if region, ok := lay.paneRect(msg.X, msg.Y, m.width); ok {
+				inNav := lay.hasDivider && msg.X < lay.navWidth
+				if m.selPress(region, msg.X, msg.Y, time.Now(), !inNav) {
+					return nil
+				}
+			}
 			// Nav pane: focus it and select whatever is drawn on that row.
 			if msg.X < lay.navWidth {
 				m.focus = paneNav
@@ -10107,10 +10121,13 @@ func (m *Model) handleMouse(msg mouseEvent) tea.Cmd {
 				newW = m.width - 10
 			}
 			m.navWidthOverride = newW
+			return nil
 		}
+		m.selDrag(msg.X, msg.Y)
 
 	case mouseRelease:
 		m.dragging = false
+		m.selRelease()
 	}
 
 	return nil

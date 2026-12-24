@@ -90,6 +90,9 @@ type Config struct {
 	// when passed explicitly.
 	Theme string `json:"theme"`
 
+	// TUI holds interaction settings for the terminal UI.
+	TUI TUIConfig `json:"tui"`
+
 	// Sync controls multi-client operation. Default mode is "standalone",
 	// in which arc performs no git operations at all.
 	Sync SyncConfig `json:"sync"`
@@ -98,6 +101,13 @@ type Config struct {
 // Duration is a time.Duration that marshals to and from a Go duration string
 // ("15m", "2m", "60s") so config.jsonc stays readable. A bare number is
 // accepted and read as seconds.
+// TUIConfig holds terminal-UI interaction settings.
+type TUIConfig struct {
+	// DoubleClick is the longest gap between clicks on the same cell that
+	// still counts as a double (word) or triple (line) click when selecting.
+	DoubleClick Duration `json:"double_click"`
+}
+
 // TTSLectorConfig configures the lector speech service (POST <url>/api/tts),
 // used when tts_backend is "lector". say(1) is the fallback whenever lector
 // cannot be reached.
@@ -1049,6 +1059,7 @@ func Default() Config {
 		VectorPath:   filepath.Join(dataRoot, "index"),
 		EventsPath:   filepath.Join(dataRoot, "events.jsonl"),
 		Theme:        "auto",
+		TUI:          TUIConfig{DoubleClick: Duration(400 * time.Millisecond)},
 		Profiles:     builtinProfiles,
 		Search: SearchConfig{
 			MinSimilarity: DefaultMinSimilarity,
@@ -1270,6 +1281,7 @@ func applyOverlay(cfg *Config, data []byte, seen *pathKeys) error {
 		TTSRate           int                     `json:"tts_rate"`
 		TTSBackend        string                  `json:"tts_backend"`
 		TTSLector         *TTSLectorConfig        `json:"tts_lector"`
+		TUI               *TUIConfig              `json:"tui"`
 	}
 	if err := jsonc.Unmarshal(data, &overlay); err != nil {
 		return fmt.Errorf("decode config: %w", err)
@@ -1481,6 +1493,11 @@ func applyOverlay(cfg *Config, data []byte, seen *pathKeys) error {
 	}
 	if overlay.TTSBackend != "" {
 		cfg.TTSBackend = overlay.TTSBackend
+	}
+	if o := overlay.TUI; o != nil {
+		if o.DoubleClick != 0 {
+			cfg.TUI.DoubleClick = o.DoubleClick
+		}
 	}
 	// Field by field, so the token can come from config.local.jsonc while the
 	// rest stays in the shared config.jsonc.
