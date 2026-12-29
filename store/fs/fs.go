@@ -9,9 +9,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
+	"github.com/jrniemiec/arc/internal/atomicfile"
 	"github.com/jrniemiec/arc/store"
 )
 
@@ -161,28 +163,28 @@ const (
 // and that a machine's state travels with the tree. Rebuilding the database
 // destroyed them, and they never reached a second machine.
 func SetMark(articlesRoot, slug string, mark Mark, t *time.Time) error {
-	dir := filepath.Join(articlesRoot, slug)
-	m, err := ReadMeta(filepath.Join(dir, "meta.json"))
-	if err != nil {
-		return fmt.Errorf("read meta %s: %w", slug, err)
-	}
-
 	var val *string
 	if t != nil {
 		s := t.UTC().Format(time.RFC3339)
 		val = &s
 	}
-	switch mark {
-	case MarkRead:
-		m.ReadAt = val
-	case MarkPlayed:
-		m.PlayedAt = val
-	case MarkFavorite:
-		m.FavoritedAt = val
-	default:
-		return fmt.Errorf("unknown mark %q", mark)
+	err := UpdateMeta(filepath.Join(articlesRoot, slug), func(m *Meta) error {
+		switch mark {
+		case MarkRead:
+			m.ReadAt = val
+		case MarkPlayed:
+			m.PlayedAt = val
+		case MarkFavorite:
+			m.FavoritedAt = val
+		default:
+			return fmt.Errorf("unknown mark %q", mark)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("set mark %s on %s: %w", mark, slug, err)
 	}
-	return WriteMeta(dir, m)
+	return nil
 }
 
 // GetMark returns the mark currently stored in the article's meta.json, or nil
@@ -236,13 +238,48 @@ func ReadMeta(metaPath string) (Meta, error) {
 }
 
 // WriteMeta serialises a Meta to meta.json inside the article directory.
+//
+// The write is atomic (temp file + rename). A plain os.WriteFile is not safe
+// here: two concurrent writers both truncate, then both write from offset 0, so
+// a shorter last write leaves the tail of a longer one behind and the file no
+// longer parses. Concurrent mark toggles produced exactly that.
 func WriteMeta(dir string, m Meta) error {
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal meta: %w", err)
 	}
-	path := filepath.Join(dir, "meta.json")
-	return os.WriteFile(path, data, 0644)
+	return atomicfile.Write(filepath.Join(dir, "meta.json"), data, 0644)
+}
+
+// metaLocks holds one mutex per article directory, serialising UpdateMeta.
+var metaLocks sync.Map // cleaned dir -> *sync.Mutex
+
+func metaLock(dir string) *sync.Mutex {
+	mu, _ := metaLocks.LoadOrStore(filepath.Clean(dir), &sync.Mutex{})
+	return mu.(*sync.Mutex)
+}
+
+// UpdateMeta reads meta.json in dir, applies fn, and writes the result, holding
+// a per-article lock throughout. Every read-modify-write of an article's
+// meta.json must go through here: atomic writes stop corruption, but without
+// the lock two concurrent edits each start from the same copy and the later
+// write silently drops the earlier one's field.
+//
+// The lock is in-process only; a second arc process can still race, though it
+// can no longer corrupt the file. If fn returns an error nothing is written.
+func UpdateMeta(dir string, fn func(*Meta) error) error {
+	mu := metaLock(dir)
+	mu.Lock()
+	defer mu.Unlock()
+
+	m, err := ReadMeta(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		return err
+	}
+	if err := fn(&m); err != nil {
+		return err
+	}
+	return WriteMeta(dir, m)
 }
 
 // Meta is the on-disk representation of meta.json.
@@ -388,7 +425,7 @@ func CreateCollection(dataRoot, slug, description string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(metaPath, data, 0644)
+	return atomicfile.Write(metaPath, data, 0644)
 }
 
 // ReadCollectionMeta reads meta.json from a collection directory.
@@ -415,7 +452,7 @@ func WriteCollectionMeta(dataRoot string, m CollectionMeta) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	return atomicfile.Write(path, data, 0644)
 }
 
 // ListCollections walks the collections root and returns metadata for all

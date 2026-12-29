@@ -580,50 +580,42 @@ type metaModelUpdate struct {
 }
 
 func (s *Service) clearMetaModels(id string) error {
-	dir := filepath.Join(s.cfg.ArticlesRoot, id)
-	metaPath := filepath.Join(dir, "meta.json")
-	m, err := fs.ReadMeta(metaPath)
-	if err != nil {
-		return err
-	}
-	m.SummaryModel = ""
-	m.SummaryStyle = ""
-	m.FlashModel = ""
-	m.FlashcardModel = ""
-	m.FlashcardStyle = ""
-	m.EmbedModel = ""
-	return fs.WriteMeta(dir, m)
+	return fs.UpdateMeta(filepath.Join(s.cfg.ArticlesRoot, id), func(m *fs.Meta) error {
+		m.SummaryModel = ""
+		m.SummaryStyle = ""
+		m.FlashModel = ""
+		m.FlashcardModel = ""
+		m.FlashcardStyle = ""
+		m.EmbedModel = ""
+		return nil
+	})
 }
 
 func (s *Service) updateMetaModels(id string, u metaModelUpdate) error {
 	if u == (metaModelUpdate{}) {
 		return nil // nothing to update
 	}
-	dir := filepath.Join(s.cfg.ArticlesRoot, id)
-	metaPath := filepath.Join(dir, "meta.json")
-	m, err := fs.ReadMeta(metaPath)
-	if err != nil {
-		return err
-	}
-	if u.SummaryModel != "" {
-		m.SummaryModel = u.SummaryModel
-	}
-	if u.SummaryStyle != "" {
-		m.SummaryStyle = u.SummaryStyle
-	}
-	if u.FlashModel != "" {
-		m.FlashModel = u.FlashModel
-	}
-	if u.FlashcardModel != "" {
-		m.FlashcardModel = u.FlashcardModel
-	}
-	if u.FlashcardStyle != "" {
-		m.FlashcardStyle = u.FlashcardStyle
-	}
-	if u.EmbedModel != "" {
-		m.EmbedModel = u.EmbedModel
-	}
-	return fs.WriteMeta(dir, m)
+	return fs.UpdateMeta(filepath.Join(s.cfg.ArticlesRoot, id), func(m *fs.Meta) error {
+		if u.SummaryModel != "" {
+			m.SummaryModel = u.SummaryModel
+		}
+		if u.SummaryStyle != "" {
+			m.SummaryStyle = u.SummaryStyle
+		}
+		if u.FlashModel != "" {
+			m.FlashModel = u.FlashModel
+		}
+		if u.FlashcardModel != "" {
+			m.FlashcardModel = u.FlashcardModel
+		}
+		if u.FlashcardStyle != "" {
+			m.FlashcardStyle = u.FlashcardStyle
+		}
+		if u.EmbedModel != "" {
+			m.EmbedModel = u.EmbedModel
+		}
+		return nil
+	})
 }
 
 // Search runs a keyword (FTS5), semantic (vector), or combined search.
@@ -1975,13 +1967,12 @@ func (s *Service) DeleteFlashcards(ctx context.Context, req DeleteFlashcardsRequ
 	// reports a variant that is gone. updateMetaModels only sets non-empty
 	// fields, so clearing needs a direct read-modify-write.
 	if result.Remaining == 0 {
-		metaPath := filepath.Join(articleDir, "meta.json")
-		if m, err := fs.ReadMeta(metaPath); err == nil {
+		if err := fs.UpdateMeta(articleDir, func(m *fs.Meta) error {
 			m.FlashcardModel = ""
 			m.FlashcardStyle = ""
-			if err := fs.WriteMeta(articleDir, m); err != nil {
-				slog.Warn("flashcards deleted but meta.json not updated", "slug", req.Slug, "err", err)
-			}
+			return nil
+		}); err != nil {
+			slog.Warn("flashcards deleted but meta.json not updated", "slug", req.Slug, "err", err)
 		}
 	}
 
