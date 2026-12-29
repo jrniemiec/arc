@@ -27,9 +27,22 @@ func TestTUIDoubleClickFromConfig(t *testing.T) {
 	}
 }
 
-func TestTUIDoubleClickDefault(t *testing.T) {
+func TestTUIDefaults(t *testing.T) {
 	cfg := loadJSON(t, `{}`)
 	if got := cfg.TUI.DoubleClick.D(); got != 400*time.Millisecond {
 		t.Errorf("double_click = %v, want the 400ms default", got)
+	}
+	if got := cfg.TUI.BackgroundTick.D(); got != time.Second {
+		t.Errorf("background_tick = %v, want the 1s default", got)
+	}
+}
+
+func TestTUIBackgroundTickFromConfig(t *testing.T) {
+	cfg := loadJSON(t, `{"tui": {"background_tick": "2s"}}`)
+	if got := cfg.TUI.BackgroundTick.D(); got != 2*time.Second {
+		t.Errorf("background_tick = %v, want 2s", got)
+	}
+	if got := cfg.TUI.DoubleClick.D(); got != 400*time.Millisecond {
+		t.Errorf("double_click = %v, a missing key must keep its default", got)
 	}
 }

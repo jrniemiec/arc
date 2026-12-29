@@ -1,6 +1,9 @@
 package tui2
 
-import "os"
+import (
+	"fmt"
+	"os"
+)
 
 // Terminal identifies the host terminal emulator.
 type Terminal int
@@ -135,7 +138,20 @@ func TerminalName() string {
 	}
 }
 
-// SetupTerminal is kept so the launcher matches v1. v1 enabled iTerm2's
-// alternate scroll mode (1007h) here and later downgraded mouse tracking with
-// raw escapes; under v2 the View declares the mouse mode and both are gone.
-func SetupTerminal() func() { return func() {} }
+// SetupTerminal runs before p.Run; the cleanup it returns runs after. It saves
+// the terminal's window title (XTWINOPS push) so the cleanup can restore it:
+// the View sets its own title, and v2 blanks it on exit. Both writes happen
+// outside the renderer's lifetime, so they cannot race it. Terminals without
+// the title stack ignore them.
+//
+// v1 also enabled iTerm2's alternate scroll mode and downgraded mouse
+// tracking here; under v2 the View declares the mouse mode and both are gone.
+func SetupTerminal() func() {
+	fmt.Fprint(os.Stdout, pushTitle)
+	return func() { fmt.Fprint(os.Stdout, popTitle) }
+}
+
+const (
+	pushTitle = "\x1b[22;0t" // save icon and window title
+	popTitle  = "\x1b[23;0t" // restore them
+)

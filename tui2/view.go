@@ -300,6 +300,9 @@ func (m Model) View() tea.View {
 	content = highlightSelection(content, m.width, m.height, m.sel)
 	v := tea.NewView(content)
 	v.AltScreen = true
+	v.ReportFocus = true
+	v.WindowTitle = m.windowTitle()
+	v.ProgressBar = m.progressBar()
 	if !m.selectionMode {
 		v.MouseMode = tea.MouseModeCellMotion
 		v.Cursor = cur

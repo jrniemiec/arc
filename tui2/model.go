@@ -401,6 +401,10 @@ type Model struct {
 	focus focusPane
 
 	// Theme
+	// termBlurred: the terminal window lost focus (tea.BlurMsg). Zero value is
+	// "focused", which is also right for terminals that never report focus.
+	termBlurred bool
+
 	// sel is the in-app mouse text selection (selection.go).
 	sel textSelection
 

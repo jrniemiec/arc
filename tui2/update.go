@@ -32,6 +32,17 @@ import (
 
 // Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// Terminal focus first, ahead of selection mode's early return: the freeze
+	// that follows Ctrl+S and a window switch is exactly when these must log.
+	switch msg.(type) {
+	case tea.FocusMsg:
+		m.handleTermFocus(true)
+		return m, nil
+	case tea.BlurMsg:
+		m.handleTermFocus(false)
+		return m, nil
+	}
+
 	// Selection mode: screen is frozen for native text selection.
 	// Return unchanged model + no commands so bubbletea does not redraw.
 	// Only the exit key breaks out.
@@ -194,7 +205,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			viewH := m.achatViewHeight()
 			m.achatAutoScrollToBottom(viewH)
 		}
-		cmds = append(cmds, spinnerTick())
+		cmds = append(cmds, m.nextTick()) // slower while the window is in the background
 
 	case navLoadedMsg:
 		if msg.err != "" {

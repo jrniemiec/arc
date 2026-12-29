@@ -106,6 +106,10 @@ type TUIConfig struct {
 	// DoubleClick is the longest gap between clicks on the same cell that
 	// still counts as a double (word) or triple (line) click when selecting.
 	DoubleClick Duration `json:"double_click"`
+	// BackgroundTick is the UI tick interval while the terminal window is not
+	// focused (the focused interval is 100ms). Slower saves redraw work; the
+	// tick still drains streaming output, just less often.
+	BackgroundTick Duration `json:"background_tick"`
 }
 
 // TTSLectorConfig configures the lector speech service (POST <url>/api/tts),
@@ -1059,8 +1063,11 @@ func Default() Config {
 		VectorPath:   filepath.Join(dataRoot, "index"),
 		EventsPath:   filepath.Join(dataRoot, "events.jsonl"),
 		Theme:        "auto",
-		TUI:          TUIConfig{DoubleClick: Duration(400 * time.Millisecond)},
-		Profiles:     builtinProfiles,
+		TUI: TUIConfig{
+			DoubleClick:    Duration(400 * time.Millisecond),
+			BackgroundTick: Duration(time.Second),
+		},
+		Profiles: builtinProfiles,
 		Search: SearchConfig{
 			MinSimilarity: DefaultMinSimilarity,
 		},
@@ -1497,6 +1504,9 @@ func applyOverlay(cfg *Config, data []byte, seen *pathKeys) error {
 	if o := overlay.TUI; o != nil {
 		if o.DoubleClick != 0 {
 			cfg.TUI.DoubleClick = o.DoubleClick
+		}
+		if o.BackgroundTick != 0 {
+			cfg.TUI.BackgroundTick = o.BackgroundTick
 		}
 	}
 	// Field by field, so the token can come from config.local.jsonc while the
